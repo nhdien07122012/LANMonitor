@@ -147,6 +147,66 @@ def get_dashboard_icon() -> QIcon:
             return QIcon(str(p))
     return heroicon(HEROICONS["desktop"], "#0284c7", 32)
 
+
+def _win32_taskbar_delete_tab(hwnd: int):
+    """Yêu cầu Windows Taskbar gỡ nút của HWND khỏi thanh tác vụ qua ITaskbarList::DeleteTab."""
+    if sys.platform != "win32" or not hwnd:
+        return
+    try:
+        import ctypes
+        import ctypes.wintypes
+
+        class _GUID(ctypes.Structure):
+            _fields_ = [
+                ("Data1", ctypes.wintypes.DWORD),
+                ("Data2", ctypes.wintypes.WORD),
+                ("Data3", ctypes.wintypes.WORD),
+                ("Data4", ctypes.c_ubyte * 8),
+            ]
+
+        ole32 = ctypes.windll.ole32
+        hr_co = ole32.CoInitialize(None)
+        clsid = _GUID()
+        iid = _GUID()
+        ole32.CLSIDFromString("{56FDF344-FD6D-11d0-958A-006097C9A090}", ctypes.byref(clsid))
+        ole32.CLSIDFromString("{56FDF342-FD6D-11d0-958A-006097C9A090}", ctypes.byref(iid))
+        ptr = ctypes.c_void_p()
+        hr = ole32.CoCreateInstance(ctypes.byref(clsid), None, 1, ctypes.byref(iid), ctypes.byref(ptr))
+        if hr == 0 and ptr.value:
+            vtbl = ctypes.cast(ptr, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
+            hr_init_fn = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p)(vtbl[3])
+            delete_tab_fn = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p, ctypes.wintypes.HWND)(vtbl[5])
+            release_fn = ctypes.WINFUNCTYPE(ctypes.c_ulong, ctypes.c_void_p)(vtbl[2])
+            hr_init_fn(ptr)
+            delete_tab_fn(ptr, ctypes.wintypes.HWND(hwnd))
+            release_fn(ptr)
+        if hr_co in (0, 1):
+            ole32.CoUninitialize()
+    except Exception:
+        pass
+
+
+def _win32_ensure_tool_style(hwnd: int):
+    """Đảm bảo HWND mang WS_EX_TOOLWINDOW và bỏ WS_EX_APPWINDOW để ẩn khỏi Taskbar & Alt+Tab."""
+    if sys.platform != "win32" or not hwnd:
+        return
+    try:
+        import ctypes
+
+        GWL_EXSTYLE = -20
+        WS_EX_TOOLWINDOW = 0x00000080
+        WS_EX_APPWINDOW = 0x00040000
+        SWP_FLAGS = 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020  # NOSIZE|NOMOVE|NOZORDER|NOACTIVATE|FRAMECHANGED
+
+        user32 = ctypes.windll.user32
+        ex = user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
+        new_ex = (ex | WS_EX_TOOLWINDOW) & ~WS_EX_APPWINDOW
+        if new_ex != ex:
+            user32.SetWindowLongW(hwnd, GWL_EXSTYLE, new_ex)
+            user32.SetWindowPos(hwnd, 0, 0, 0, 0, 0, SWP_FLAGS)
+    except Exception:
+        pass
+
 # ---------- Hệ thống màu giao diện (Themes) ----------
 THEMES = {
     "dark": {
@@ -1513,6 +1573,7 @@ class MainWindow(QMainWindow):
         self.minimal_layout = self.cfg.get("minimal_layout", "vertical")
         self.minimal_items = {}
         self.normal_geometry = None
+        self._minimal_owner = None
         self.threadpool = QThreadPool.globalInstance()
         self.setWindowTitle(APP_TITLE)
         self.setWindowIcon(get_dashboard_icon())
@@ -1758,13 +1819,51 @@ class MainWindow(QMainWindow):
         self.refresh()
         self._setup_system_tray()
 
+    def _get_minimal_owner(self):
+        """Tạo một owner ẩn (Qt.Tool) để cửa sổ Chế độ Siêu Thu Nhỏ luôn là owned window trên Windows."""
+        if self._minimal_owner is None:
+            owner = QWindow()
+            owner.setFlags(Qt.Tool)
+            owner.create()
+            self._minimal_owner = owner
+        return self._minimal_owner
+
+    def _apply_window_mode(self, flags, translucent: bool, hide_from_taskbar: bool, target_pos=None):
+        """Chuyển đổi cờ cửa sổ an toàn và hủy HWND cũ để Windows Taskbar/OpenTaskbar cập nhật tức thì."""
+        if target_pos is None:
+            target_pos = self.pos()
+
+        if self.windowHandle():
+            if sys.platform == "win32":
+                _win32_taskbar_delete_tab(int(self.winId()))
+            self.hide()
+            self.windowHandle().setTransientParent(None)
+            self.windowHandle().destroy()
+
+        self.setAttribute(Qt.WA_TranslucentBackground, translucent)
+        self.setWindowFlags(flags)
+
+        if hide_from_taskbar and sys.platform == "win32":
+            self.create()
+            if self.windowHandle():
+                self.windowHandle().setTransientParent(self._get_minimal_owner())
+
+        self.show()
+
+        if hide_from_taskbar and sys.platform == "win32":
+            hwnd = int(self.winId())
+            _win32_ensure_tool_style(hwnd)
+            _win32_taskbar_delete_tab(hwnd)
+
+        self.move(target_pos)
+
     def toggle_floating_mode(self):
+        came_from_minimal = self.is_minimal
         if self.is_minimal:
             self.is_minimal = False
             self.minimal_act.setChecked(False)
             if hasattr(self, "act_tray_minimal") and self.act_tray_minimal:
                 self.act_tray_minimal.setChecked(False)
-            self.hide()
             self.central_stacked.setCurrentIndex(0)
 
         self.is_floating = not self.is_floating
@@ -1781,10 +1880,14 @@ class MainWindow(QMainWindow):
             self.setMinimumSize(250, 100)
 
             # Chuyển sang frameless & ghim trên cùng
-            self.setWindowFlags(Qt.Window | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
-            self.setAttribute(Qt.WA_TranslucentBackground, False)
-            self.show()
-            self.move(cur_pos)
+            float_flags = Qt.Window | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
+            if came_from_minimal:
+                self._apply_window_mode(float_flags, translucent=False, hide_from_taskbar=False, target_pos=cur_pos)
+            else:
+                self.setWindowFlags(float_flags)
+                self.setAttribute(Qt.WA_TranslucentBackground, False)
+                self.show()
+                self.move(cur_pos)
 
             # Ẩn toolbar và statusbar, hiện mini header và sizegrip
             self.toolbar.hide()
@@ -1845,11 +1948,7 @@ class MainWindow(QMainWindow):
             if self.ontop_act.isChecked():
                 flags |= Qt.WindowStaysOnTopHint
 
-            self.hide()
-            self.setAttribute(Qt.WA_TranslucentBackground, False)
-            self.setWindowFlags(flags)
-            self.show()
-            self.move(cur_pos)
+            self._apply_window_mode(flags, translucent=False, hide_from_taskbar=False, target_pos=cur_pos)
 
             self.toolbar.show()
             self.statusBar().show()
@@ -1889,12 +1988,9 @@ class MainWindow(QMainWindow):
             cur_pos = self.pos()
             self.central_stacked.setCurrentIndex(1)
 
-            # Dùng Qt.Tool để ẩn icon ứng dụng khỏi thanh Taskbar Windows khi ở Chế độ Siêu Thu Nhỏ
-            self.hide()
-            self.setAttribute(Qt.WA_TranslucentBackground, True)
-            self.setWindowFlags(Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
-            self.show()
-            self.move(cur_pos)
+            # Tạo mới HWND với Qt.Tool + owned window để ẩn hoàn toàn khỏi Windows Taskbar & OpenTaskbar
+            minimal_flags = Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
+            self._apply_window_mode(minimal_flags, translucent=True, hide_from_taskbar=True, target_pos=cur_pos)
 
             self.toolbar.hide()
             self.statusBar().hide()
@@ -2737,6 +2833,9 @@ class MainWindow(QMainWindow):
         if reply == QMessageBox.Yes:
             if hasattr(self, "tray_icon") and self.tray_icon:
                 self.tray_icon.hide()
+            if self._minimal_owner is not None:
+                self._minimal_owner.destroy()
+                self._minimal_owner = None
             QApplication.quit()
 
 if __name__ == "__main__":
@@ -2765,7 +2864,6 @@ if __name__ == "__main__":
     start_minimal = "--minimal" in sys.argv
 
     if start_minimal:
-        win.show()
         win.toggle_minimal_mode()
     elif start_floating:
         win.show()

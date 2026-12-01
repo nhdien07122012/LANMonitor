@@ -4,6 +4,24 @@ Tài liệu này ghi lại toàn bộ lịch sử phát triển, các phiên b�
 
 ---
 
+## [Windows Dashboard Hotfix 2] - 2026-12-01
+- **Mục tiêu thay đổi**:
+  1. **Xử lý triệt để lỗi Windows Taskbar / OpenTaskbar vẫn giữ icon cũ khi chuyển sang chế độ bong bóng (F9)**:
+     - Nguyên nhân: Khi chuyển cờ `setWindowFlags(Qt.Tool)` trên cùng một `HWND` đã hiện trước đó, Windows Taskbar và các thanh taskbar thay thế (như OpenTaskbar) không nhận được sự kiện `WM_DESTROY` / `HSHELL_WINDOWDESTROYED` nên vẫn giữ lại nút icon của `HWND` cũ.
+     - Giải pháp: Bổ sung `_win32_taskbar_delete_tab()`, `_win32_ensure_tool_style()`, `_get_minimal_owner()` và `_apply_window_mode()` để gọi `ITaskbarList::DeleteTab`, hủy hẳn `HWND` cũ qua `windowHandle().destroy()`, rồi tạo mới `HWND` dưới dạng cửa sổ công cụ (`Qt.Tool` / `WS_EX_TOOLWINDOW=True`, `WS_EX_APPWINDOW=False`) được sở hữu bởi owner ẩn (`GW_OWNER != 0`).
+     - Đồng thời cập nhật khởi động `--minimal` gọi trực tiếp `win.toggle_minimal_mode()` để không tạo cửa sổ Taskbar tạm lúc khởi chạy.
+  2. **Build lại bản thực thi Windows**:
+     - Đóng gói lại `dist/LANMonitorDashboard.exe` bằng PyInstaller `--onefile --windowed`.
+- **Lệnh hoàn tác mẫu (Rollback)**:
+  ```bash
+  git revert HEAD --no-edit
+  ```
+- **Chi tiết kỹ thuật các file đã chỉnh sửa**:
+  - `dashboard.py`: Thêm `_win32_taskbar_delete_tab`, `_win32_ensure_tool_style`, `MainWindow._get_minimal_owner`, `MainWindow._apply_window_mode`; cập nhật `toggle_minimal_mode()`, `toggle_floating_mode()`, `confirm_exit()` và nhánh `--minimal`.
+  - `dist/LANMonitorDashboard.exe`: Build lại file thực thi Windows.
+
+---
+
 ## [Windows Dashboard Hotfix] - 2026-12-01
 - **Mục tiêu thay đổi**:
   1. **Ẩn icon trên Windows Taskbar khi ở Chế độ Siêu Thu Nhỏ (F9)**:
