@@ -1764,6 +1764,7 @@ class MainWindow(QMainWindow):
             self.minimal_act.setChecked(False)
             if hasattr(self, "act_tray_minimal") and self.act_tray_minimal:
                 self.act_tray_minimal.setChecked(False)
+            self.hide()
             self.central_stacked.setCurrentIndex(0)
 
         self.is_floating = not self.is_floating
@@ -1844,6 +1845,7 @@ class MainWindow(QMainWindow):
             if self.ontop_act.isChecked():
                 flags |= Qt.WindowStaysOnTopHint
 
+            self.hide()
             self.setAttribute(Qt.WA_TranslucentBackground, False)
             self.setWindowFlags(flags)
             self.show()
@@ -1873,6 +1875,9 @@ class MainWindow(QMainWindow):
                 for card in self.cards.values():
                     card.set_floating_mode(False)
 
+            if self.isMinimized():
+                self.showNormal()
+
             if not self.normal_geometry:
                 self.normal_geometry = self.geometry()
 
@@ -1884,8 +1889,10 @@ class MainWindow(QMainWindow):
             cur_pos = self.pos()
             self.central_stacked.setCurrentIndex(1)
 
+            # Dùng Qt.Tool để ẩn icon ứng dụng khỏi thanh Taskbar Windows khi ở Chế độ Siêu Thu Nhỏ
+            self.hide()
             self.setAttribute(Qt.WA_TranslucentBackground, True)
-            self.setWindowFlags(Qt.Window | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
+            self.setWindowFlags(Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
             self.show()
             self.move(cur_pos)
 
@@ -2516,7 +2523,7 @@ class MainWindow(QMainWindow):
         if self.ontop_act.isChecked():
             self.setWindowFlags(flags | Qt.WindowStaysOnTopHint)
         else:
-            if not self.is_floating:
+            if not self.is_floating and not self.is_minimal:
                 self.setWindowFlags(Qt.Window | Qt.WindowCloseButtonHint | Qt.WindowMinimizeButtonHint | Qt.WindowMaximizeButtonHint)
         self.show()
 

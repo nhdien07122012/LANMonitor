@@ -4,6 +4,26 @@ Tài liệu này ghi lại toàn bộ lịch sử phát triển, các phiên b�
 
 ---
 
+## [Windows Dashboard Hotfix] - 2026-12-01
+- **Mục tiêu thay đổi**:
+  1. **Ẩn icon trên Windows Taskbar khi ở Chế độ Siêu Thu Nhỏ (F9)**:
+     - Chuyển cờ cửa sổ trong `toggle_minimal_mode()` sang `Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint` (kích hoạt thuộc tính Win32 `WS_EX_TOOLWINDOW`), giúp ẩn hoàn toàn icon của `LANMonitorDashboard` trên thanh Taskbar Windows khi đang hiển thị bong bóng nổi Dynamic Island, tránh thao tác bấm nhầm.
+     - Khôi phục đầy đủ `Qt.Window` (và hiển thị lại icon trên Taskbar) khi thoát chế độ Siêu Thu Nhỏ về giao diện đầy đủ, chuyển sang Cửa sổ nổi (F11), hoặc mở lại từ System Tray (`restore_from_tray()`).
+     - Xử lý an toàn trường hợp cửa sổ đang thu gọn (minimized) trước khi bật Chế độ Siêu Thu Nhỏ và bảo toàn cờ `Qt.Tool` trong `toggle_ontop()`.
+  2. **Build lại bản thực thi Windows**:
+     - Biên dịch lại `dist/LANMonitorDashboard.exe` bằng PyInstaller `--onefile --windowed`.
+  3. **Bảo toàn 100% các chức năng khác**:
+     - Giữ nguyên hoàn toàn Chế độ Cửa sổ nổi (F11), thao tác thu nhỏ bình thường (`_`), `agent.py` và ứng dụng iOS.
+- **Lệnh hoàn tác mẫu (Rollback)**:
+  ```bash
+  git revert HEAD --no-edit
+  ```
+- **Chi tiết kỹ thuật các file đã chỉnh sửa**:
+  - `dashboard.py`: Cập nhật `toggle_minimal_mode()`, `toggle_floating_mode()` và `toggle_ontop()` để sử dụng `Qt.Tool` khi `is_minimal == True` và chuyển về `Qt.Window` khi thoát chế độ Siêu Thu Nhỏ.
+  - `dist/LANMonitorDashboard.exe`: Đóng gói lại file thực thi Windows.
+
+---
+
 ## [v1.2.7] - 2026-11-23 (Build 24)
 - **Mục tiêu thay đổi**:
   1. **Khắc phục triệt để lỗi TimeoutException & Mất kết nối Tailscale trên iOS**:
