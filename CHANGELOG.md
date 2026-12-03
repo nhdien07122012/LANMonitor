@@ -4,6 +4,23 @@ Tài liệu này ghi lại toàn bộ lịch sử phát triển, các phiên b�
 
 ---
 
+## [Windows Dashboard Local CPU Fix] - 2026-12-03
+- **Mục tiêu thay đổi**:
+  1. **Sửa lỗi CPU "Máy cá nhân" hiển thị `0%` trong bản đóng gói `LANMonitorDashboard.exe`**:
+     - Nguyên nhân: Hàm `psutil.cpu_percent(interval=None)` lưu lịch sử mẫu CPU theo từng `threading.current_thread().ident`, trong khi `FetchWorker` được chạy luân phiên trên các luồng khác nhau của `QThreadPool`, khiến các lần gọi trên luồng mới luôn trả về `0.0%`.
+     - Giải pháp: Bổ sung `_local_cpu_percent()` sử dụng `psutil.cpu_times()` và lưu `_local_prev_cpu_times` dùng chung toàn cục có khóa `_local_metrics_lock`, đảm bảo đọc chính xác % CPU ở mọi chu kỳ trên tất cả các luồng worker.
+  2. **Build & Xác minh trực quan bản thực thi Windows**:
+     - Đóng gói lại `dist/LANMonitorDashboard.exe` và kiểm tra chụp giao diện thực tế cả ở chế độ đầy đủ lẫn chế độ bong bóng `--minimal`.
+- **Lệnh hoàn tác mẫu (Rollback)**:
+  ```bash
+  git revert HEAD --no-edit
+  ```
+- **Chi tiết kỹ thuật các file đã chỉnh sửa**:
+  - `dashboard.py`: Thêm `_local_cpu_percent()` dùng `psutil.cpu_times()` thay thế cho `psutil.cpu_percent()` trong `collect_local_metrics()`.
+  - `dist/LANMonitorDashboard.exe`: Build lại file thực thi Windows.
+
+---
+
 ## [Windows Dashboard Local Monitor] - 2026-12-03
 - **Mục tiêu thay đổi**:
   1. **Giám sát trực tiếp máy tính đang chạy Dashboard (Local PC)**:

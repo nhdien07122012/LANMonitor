@@ -355,8 +355,38 @@ def fmt_uptime(sec):
 _local_metrics_lock = threading.Lock()
 _local_prev_net = None
 _local_prev_time = None
+_local_prev_cpu_times = None
 _local_last_cpu_time = 0.0
 _NVIDIA_SMI_PATH = shutil.which("nvidia-smi")
+
+
+def _local_cpu_percent() -> float:
+    """Tính % CPU sử dụng dùng chung an toàn giữa mọi thread trong QThreadPool."""
+    global _local_prev_cpu_times, _local_last_cpu_time
+    with _local_metrics_lock:
+        now_cpu = time.time()
+        if _local_prev_cpu_times is None or (now_cpu - _local_last_cpu_time) < 0.2:
+            t1 = psutil.cpu_times()
+            time.sleep(0.15)
+            t2 = psutil.cpu_times()
+        else:
+            t1 = _local_prev_cpu_times
+            t2 = psutil.cpu_times()
+        _local_prev_cpu_times = t2
+        _local_last_cpu_time = time.time()
+
+    deltas = [max(0.0, getattr(t2, f) - getattr(t1, f)) for f in t1._fields]
+    tot = sum(deltas)
+    if platform.system() == "Linux":
+        for name in ("guest", "guest_nice"):
+            if name in t1._fields:
+                tot -= deltas[t1._fields.index(name)]
+    if tot <= 0.0:
+        return 0.0
+    idle = deltas[t1._fields.index("idle")] if "idle" in t1._fields else 0.0
+    iowait = deltas[t1._fields.index("iowait")] if "iowait" in t1._fields else 0.0
+    busy = max(0.0, tot - idle - iowait)
+    return round(min(100.0, (busy / tot) * 100.0), 1)
 
 
 def _local_bytes_per_sec() -> tuple[float, float]:
@@ -470,7 +500,6 @@ def get_local_tailscale_ip():
 
 def collect_local_metrics() -> dict:
     """Thu thập toàn bộ thông số phần cứng của máy đang chạy Dashboard."""
-    global _local_last_cpu_time
     down, up = _local_bytes_per_sec()
     vm = psutil.virtual_memory()
     root_path = "C:\\" if platform.system() == "Windows" else "/"
@@ -482,13 +511,7 @@ def collect_local_metrics() -> dict:
         disk_percent = 0
         disk_free_gb = 0
 
-    with _local_metrics_lock:
-        now_cpu = time.time()
-        if _local_last_cpu_time == 0.0 or (now_cpu - _local_last_cpu_time) < 0.8:
-            cpu_pct = psutil.cpu_percent(interval=0.15)
-        else:
-            cpu_pct = psutil.cpu_percent(interval=None)
-        _local_last_cpu_time = time.time()
+    cpu_pct = _local_cpu_percent()
 
     boot = psutil.boot_time()
     return {
