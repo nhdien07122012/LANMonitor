@@ -4,6 +4,25 @@ Tài liệu này ghi lại toàn bộ lịch sử phát triển, các phiên b�
 
 ---
 
+## [Windows Dashboard Local Monitor] - 2026-12-03
+- **Mục tiêu thay đổi**:
+  1. **Giám sát trực tiếp máy tính đang chạy Dashboard (Local PC)**:
+     - Bổ sung bộ thu thập thông số cục bộ bằng `psutil` (`collect_local_metrics`, `_local_bytes_per_sec`, `_local_gpu_info`, `_local_temp_info`) trong `dashboard.py`, đọc đầy đủ CPU %, RAM %, Disk C:, GPU NVIDIA (nếu có, chạy `nvidia-smi` với `CREATE_NO_WINDOW`), tốc độ Download/Upload và Uptime mà không cần cài hay chạy riêng Agent.
+     - Mặc định khi khởi chạy (`"show_local": True`), thẻ **"Máy cá nhân"** luôn hiển thị **ở vị trí đầu tiên** (`LOCAL_HOST_IDX = -1`) trong cả giao diện đầy đủ, cửa sổ nổi (`F11`) và chế độ Siêu Thu Nhỏ (`F9`).
+     - Hỗ trợ điều khiển trực tiếp máy cá nhân từ menu (`_execute_local_control`): chạy ứng dụng, mở link URL, hoặc Tắt máy / Khởi động lại / Sleep (kèm hộp thoại xác nhận an toàn); ẩn nút RDP trên thẻ máy cá nhân vì không tự RDP vào chính mình.
+     - Thêm tùy chọn **"Hiện máy cá nhân (Máy này)"** trong Menu để bật/tắt bất kỳ lúc nào mà không làm thay đổi danh sách `hosts` dùng chung với app iOS.
+  2. **Build lại bản thực thi Windows**:
+     - Đóng gói lại `dist/LANMonitorDashboard.exe` bằng PyInstaller `--onefile --windowed` (đã tích hợp sẵn `psutil`).
+- **Lệnh hoàn tác mẫu (Rollback)**:
+  ```bash
+  git revert HEAD --no-edit
+  ```
+- **Chi tiết kỹ thuật các file đã chỉnh sửa**:
+  - `dashboard.py`: Thêm `collect_local_metrics()`, `build_local_host_entry()`, `_execute_local_control()`, cập nhật `FetchWorker`, `ControlWorker`, `HostCard`, `MinimalHostItem` và `MainWindow`.
+  - `dist/LANMonitorDashboard.exe`: Build lại file thực thi Windows.
+
+---
+
 ## [Windows Dashboard Hotfix 2] - 2026-12-01
 - **Mục tiêu thay đổi**:
   1. **Xử lý triệt để lỗi Windows Taskbar / OpenTaskbar vẫn giữ icon cũ khi chuyển sang chế độ bong bóng (F9)**:

@@ -1,12 +1,19 @@
 # -*- coding: utf-8 -*-
 import json
-import urllib.request
-import urllib.error
-import subprocess
-from pathlib import Path
-from datetime import datetime
-import sys
+import os
 import platform
+import shutil
+import socket
+import subprocess
+import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+from datetime import datetime
+from pathlib import Path
+
+import psutil
 
 if sys.platform == "win32":
     import winreg
@@ -22,6 +29,8 @@ DEFAULT_PORT = 8765
 DEFAULT_TOKEN = "LANMONITOR-CHANGE-ME"
 REFRESH_MS = 3000
 CONFIG_PATH = None
+LOCAL_HOST_IDX = -1
+LOCAL_DEFAULT_NAME = "Máy cá nhân"
 
 def get_config_path() -> Path:
     """Tìm file dashboard_config.json một cách thông minh, ưu tiên file có dữ liệu máy tính."""
@@ -291,6 +300,8 @@ def load_config():
         "links": {"Google": "https://google.com", "YouTube": "https://youtube.com"},
         "notify_offline": True,
         "hide_offline": False,
+        "show_local": True,
+        "local_name": LOCAL_DEFAULT_NAME,
         "minimal_style": "twin_rings",
         "minimal_layout": "vertical"
     }
@@ -308,6 +319,9 @@ def load_config():
                 default["minimal_style"] = "twin_rings"
             if "minimal_layout" not in default:
                 default["minimal_layout"] = "vertical"
+            default["show_local"] = bool(default.get("show_local", True))
+            if not default.get("local_name"):
+                default["local_name"] = LOCAL_DEFAULT_NAME
         except Exception: pass
     return default
 
@@ -336,6 +350,217 @@ def fmt_uptime(sec):
     if h > 0: return f"{h}h {m}m"
     return f"{m}m"
 
+
+# ---------- Thu thập thông số trực tiếp của máy hiện tại ----------
+_local_metrics_lock = threading.Lock()
+_local_prev_net = None
+_local_prev_time = None
+_local_last_cpu_time = 0.0
+_NVIDIA_SMI_PATH = shutil.which("nvidia-smi")
+
+
+def _local_bytes_per_sec() -> tuple[float, float]:
+    """Tính tốc độ Download/Upload hiện tại của máy cục bộ theo bytes/giây."""
+    global _local_prev_net, _local_prev_time
+    now = time.time()
+    try:
+        cur = psutil.net_io_counters()
+    except Exception:
+        return 0.0, 0.0
+    if cur is None:
+        return 0.0, 0.0
+    with _local_metrics_lock:
+        if _local_prev_net is None:
+            _local_prev_net, _local_prev_time = cur, now
+            return 0.0, 0.0
+        dt = max(now - _local_prev_time, 0.001)
+        down = (cur.bytes_recv - _local_prev_net.bytes_recv) / dt
+        up = (cur.bytes_sent - _local_prev_net.bytes_sent) / dt
+        _local_prev_net, _local_prev_time = cur, now
+    return max(down, 0.0), max(up, 0.0)
+
+
+def _local_gpu_info() -> list:
+    """Đọc thông số GPU NVIDIA qua nvidia-smi (không hiện cửa sổ console trên Windows)."""
+    if not _NVIDIA_SMI_PATH:
+        return []
+    result = []
+    try:
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if platform.system() == "Windows" else 0
+        p = subprocess.run(
+            [
+                _NVIDIA_SMI_PATH,
+                "--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu",
+                "--format=csv,noheader,nounits",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=2,
+            creationflags=flags,
+        )
+        if p.returncode == 0:
+            for line in p.stdout.strip().splitlines():
+                parts = [x.strip() for x in line.split(",")]
+                if len(parts) >= 5:
+                    result.append({
+                        "name": parts[0],
+                        "util": float(parts[1]) if parts[1].replace(".", "", 1).isdigit() else None,
+                        "mem_used_mb": float(parts[2]) if parts[2].replace(".", "", 1).isdigit() else None,
+                        "mem_total_mb": float(parts[3]) if parts[3].replace(".", "", 1).isdigit() else None,
+                        "temp_c": float(parts[4]) if parts[4].replace(".", "", 1).isdigit() else None,
+                    })
+    except Exception:
+        pass
+    return result
+
+
+def _local_temp_info() -> dict:
+    """Đọc nhiệt độ cảm biến nếu hệ thống hỗ trợ qua psutil."""
+    out = {}
+    try:
+        sensors_fn = getattr(psutil, "sensors_temperatures", None)
+        if callable(sensors_fn):
+            sensors = sensors_fn() or {}
+            for group, entries in sensors.items():
+                vals = [float(e.current) for e in entries if e.current is not None]
+                if vals:
+                    out[group] = round(max(vals), 1)
+    except Exception:
+        pass
+    return out
+
+
+def get_local_lan_ip() -> str:
+    """Trả về địa chỉ IPv4 LAN của máy đang chạy Dashboard."""
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.settimeout(1)
+        s.connect(("192.0.0.1", 1))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except Exception:
+        try:
+            return socket.gethostbyname(socket.gethostname())
+        except Exception:
+            return "127.0.0.1"
+
+
+def get_local_tailscale_ip():
+    """Phát hiện địa chỉ IPv4 Tailscale của máy cục bộ nếu có."""
+    try:
+        addrs = psutil.net_if_addrs()
+        for iface_name, iface_addrs in addrs.items():
+            if "tailscale" in iface_name.lower():
+                for addr in iface_addrs:
+                    if addr.family == socket.AF_INET:
+                        return addr.address
+        for iface_addrs in addrs.values():
+            for addr in iface_addrs:
+                if addr.family == socket.AF_INET:
+                    parts = addr.address.split(".")
+                    if len(parts) == 4 and parts[0] == "100":
+                        second = int(parts[1])
+                        if 64 <= second <= 127:
+                            return addr.address
+    except Exception:
+        pass
+    return None
+
+
+def collect_local_metrics() -> dict:
+    """Thu thập toàn bộ thông số phần cứng của máy đang chạy Dashboard."""
+    global _local_last_cpu_time
+    down, up = _local_bytes_per_sec()
+    vm = psutil.virtual_memory()
+    root_path = "C:\\" if platform.system() == "Windows" else "/"
+    try:
+        disk = psutil.disk_usage(root_path)
+        disk_percent = disk.percent
+        disk_free_gb = round(disk.free / 1024**3, 2)
+    except Exception:
+        disk_percent = 0
+        disk_free_gb = 0
+
+    with _local_metrics_lock:
+        now_cpu = time.time()
+        if _local_last_cpu_time == 0.0 or (now_cpu - _local_last_cpu_time) < 0.8:
+            cpu_pct = psutil.cpu_percent(interval=0.15)
+        else:
+            cpu_pct = psutil.cpu_percent(interval=None)
+        _local_last_cpu_time = time.time()
+
+    boot = psutil.boot_time()
+    return {
+        "version": "local",
+        "hostname": socket.gethostname(),
+        "ip": get_local_lan_ip(),
+        "tailscale_ip": get_local_tailscale_ip(),
+        "timestamp": time.time(),
+        "cpu_percent": round(cpu_pct, 1),
+        "cpu_count": psutil.cpu_count(logical=True),
+        "ram_percent": vm.percent,
+        "ram_used_gb": round(vm.used / 1024**3, 2),
+        "ram_total_gb": round(vm.total / 1024**3, 2),
+        "disk_percent": disk_percent,
+        "disk_free_gb": disk_free_gb,
+        "download_bps": round(down, 1),
+        "upload_bps": round(up, 1),
+        "gpu": _local_gpu_info(),
+        "temperatures": _local_temp_info(),
+        "uptime_sec": max(0, int(time.time() - boot)),
+    }
+
+
+def build_local_host_entry(cfg: dict) -> dict:
+    """Tạo cấu trúc host đại diện cho chính máy tính đang chạy Dashboard."""
+    return {
+        "name": str(cfg.get("local_name") or LOCAL_DEFAULT_NAME),
+        "ip": get_local_lan_ip(),
+        "port": DEFAULT_PORT,
+        "hostname": socket.gethostname(),
+        "is_local": True,
+    }
+
+
+def _execute_local_control(action: str, app_path: str = None, url: str = None) -> str:
+    """Thực thi lệnh điều khiển trực tiếp trên máy đang chạy Dashboard."""
+    if action == "shutdown":
+        os.system("shutdown /s /t 0" if platform.system() == "Windows" else "sudo shutdown -h now")
+        return "Đang tắt máy..."
+    if action == "reboot":
+        os.system("shutdown /r /t 0" if platform.system() == "Windows" else "sudo reboot")
+        return "Đang khởi động lại..."
+    if action == "sleep":
+        if platform.system() == "Windows":
+            os.system("rundll32.exe powrprof.dll,SetSuspendState 0,1,0")
+        return "Đang chuyển chế độ ngủ..."
+    if action == "run_app":
+        if not app_path:
+            raise ValueError("Thiếu đường dẫn ứng dụng")
+        if app_path.startswith("http://") or app_path.startswith("https://"):
+            if platform.system() == "Windows":
+                os.startfile(app_path)
+            else:
+                import webbrowser
+                webbrowser.open(app_path)
+            return f"Đã mở link: {app_path}"
+        subprocess.Popen(app_path, shell=True)
+        return f"Đã chạy: {app_path}"
+    if action == "open_url":
+        target = url or app_path
+        if not target:
+            raise ValueError("Thiếu đường dẫn URL")
+        if not (target.startswith("http://") or target.startswith("https://")):
+            target = "https://" + target
+        if platform.system() == "Windows":
+            os.startfile(target)
+        else:
+            import webbrowser
+            webbrowser.open(target)
+        return f"Đã mở link: {target}"
+    raise ValueError(f"Lệnh không hợp lệ: {action}")
+
 # ---------- Workers ----------
 class FetchSignals(QObject):
     finished = Signal(int, object, str)
@@ -347,6 +572,16 @@ class FetchWorker(QRunnable):
         self.signals = signals
     @Slot()
     def run(self):
+        if self.host.get("is_local"):
+            try:
+                data = collect_local_metrics()
+                self.signals.finished.emit(self.idx, data, "")
+            except Exception as e:
+                try:
+                    self.signals.finished.emit(self.idx, None, str(e))
+                except Exception:
+                    pass
+            return
         url = f"http://{self.host['ip']}:{self.host.get('port', DEFAULT_PORT)}/metrics"
         try:
             req = urllib.request.Request(url, headers={"X-LAN-Monitor-Token": self.token})
@@ -371,6 +606,13 @@ class ControlWorker(QRunnable):
         self.signals = ControlWorker.Signals()
     @Slot()
     def run(self):
+        if self.host.get("is_local"):
+            try:
+                msg = _execute_local_control(self.action, self.app_path, self.url)
+                self.signals.finished.emit(f"Kết quả [{self.host.get('name')}]: {msg}")
+            except Exception as e:
+                self.signals.finished.emit(f"Lỗi [{self.host.get('name')}]: {str(e)}")
+            return
         endpoint = f"http://{self.host['ip']}:{self.host.get('port', DEFAULT_PORT)}/control"
         payload = {"action": self.action}
         if self.app_path: payload["app_path"] = self.app_path
@@ -714,6 +956,7 @@ class HostCard(QFrame):
     def __init__(self, idx, host, main_win):
         super().__init__()
         self.idx, self.host, self.main_win = idx, host, main_win
+        self.is_local = bool(host.get("is_local", False))
         self.is_online = None  # None: Đang kết nối, True: Online, False: Offline
         self.is_floating_card = False
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
@@ -729,7 +972,8 @@ class HostCard(QFrame):
         self.name_lbl = QLabel(host.get("name", "PC"))
         self.name_lbl.setStyleSheet("font-weight: 600; font-size: 15px;")
         
-        self.ip_badge = QLabel(f"{host['ip']}:{host.get('port', DEFAULT_PORT)}")
+        badge_text = f"{host['ip']} • Máy này" if self.is_local else f"{host['ip']}:{host.get('port', DEFAULT_PORT)}"
+        self.ip_badge = QLabel(badge_text)
         self.ip_badge.setStyleSheet("border-radius: 4px; padding: 2px 7px; font-size: 12px; font-weight: 500;")
         
         header.addWidget(self.name_lbl)
@@ -788,6 +1032,8 @@ class HostCard(QFrame):
         
         btn_layout.addWidget(self.btn_ctrl)
         btn_layout.addWidget(self.btn_rdp)
+        if self.is_local:
+            self.btn_rdp.hide()
         self.card_layout.addWidget(self.btn_widget)
 
         self.apply_theme(self.main_win.current_theme)
@@ -971,7 +1217,8 @@ class HostCard(QFrame):
         manage_links = link_menu.addAction(heroicon(HEROICONS["cog"], t["text_primary"], 14), "Quản lý đường link (Sửa/Xóa)...")
 
         menu.addSeparator()
-        act_del = menu.addAction(heroicon(HEROICONS["trash"], "#ef4444", 16), "Xóa máy này")
+        del_label = "Ẩn máy cá nhân" if self.is_local else "Xóa máy này"
+        act_del = menu.addAction(heroicon(HEROICONS["trash"], "#ef4444", 16), del_label)
         
         action = menu.exec(QCursor.pos())
         if action == custom_run_app:
@@ -1004,6 +1251,9 @@ class HostCard(QFrame):
         was_online = self.is_online
         if data:
             self.is_online = True
+            if self.is_local and data.get("ip"):
+                self.host["ip"] = data["ip"]
+                self.ip_badge.setText(f"{data['ip']} • Máy này")
             
             # CPU
             cpu = int(data.get("cpu_percent", 0))
@@ -1470,7 +1720,8 @@ class MinimalHostItem(QFrame):
         title_act.setEnabled(False)
         menu.addSeparator()
 
-        menu.addAction(heroicon(HEROICONS["desktop"], t["text_primary"], 16), "Kết nối RDP", self.open_rdp)
+        if not self.host.get("is_local"):
+            menu.addAction(heroicon(HEROICONS["desktop"], t["text_primary"], 16), "Kết nối RDP", self.open_rdp)
 
         ctrl_menu = menu.addMenu(heroicon(HEROICONS["cog"], t["text_primary"], 16), "Điều khiển máy")
         ctrl_menu.setStyleSheet(menu_css)
@@ -1685,6 +1936,10 @@ class MainWindow(QMainWindow):
         self.hide_offline_act = self.options_menu.addAction("Chỉ hiện máy Online", self.toggle_hide_offline)
         self.hide_offline_act.setCheckable(True)
         self.hide_offline_act.setChecked(self.cfg.get("hide_offline", False))
+
+        self.show_local_act = self.options_menu.addAction("Hiện máy cá nhân (Máy này)", self.toggle_show_local)
+        self.show_local_act.setCheckable(True)
+        self.show_local_act.setChecked(self.cfg.get("show_local", True))
         
         self.fit_act = self.options_menu.addAction("Thu gọn vừa khung", self.on_fit_clicked)
         
@@ -1816,6 +2071,7 @@ class MainWindow(QMainWindow):
         self.timer.start(REFRESH_MS)
         self.fetch_signals = FetchSignals()
         self.fetch_signals.finished.connect(self.on_finished)
+        _local_bytes_per_sec()
         self.refresh()
         self._setup_system_tray()
 
@@ -2324,6 +2580,7 @@ class MainWindow(QMainWindow):
         self.menu_min_style.setIcon(heroicon(HEROICONS["swatch"], t["text_primary"], size=16))
         self.menu_min_layout.setIcon(heroicon(HEROICONS["squares"], t["text_primary"], size=16))
         self.hide_offline_act.setIcon(heroicon(HEROICONS["eye"], t["text_primary"], size=16))
+        self.show_local_act.setIcon(heroicon(HEROICONS["desktop"], t["text_primary"], size=16))
         self.fit_act.setIcon(heroicon(HEROICONS["fit"], t["text_primary"], size=16))
         self.ontop_act.setIcon(heroicon(HEROICONS["pin"], t["text_primary"], size=16))
         
@@ -2623,14 +2880,44 @@ class MainWindow(QMainWindow):
                 self.setWindowFlags(Qt.Window | Qt.WindowCloseButtonHint | Qt.WindowMinimizeButtonHint | Qt.WindowMaximizeButtonHint)
         self.show()
 
+    def _clear_host_widgets(self):
+        """Xóa toàn bộ thẻ máy hiện tại để nạp lại đúng thứ tự."""
+        for c in list(self.cards.values()):
+            c.setParent(None)
+            c.deleteLater()
+        self.cards = {}
+        for m in list(self.minimal_items.values()):
+            m.setParent(None)
+            m.deleteLater()
+        self.minimal_items = {}
+
+    def toggle_show_local(self):
+        self.user_manually_resized = False
+        self.cfg["show_local"] = self.show_local_act.isChecked()
+        save_config(self.cfg)
+        self._clear_host_widgets()
+        self.refresh()
+        self.update_cards_visibility()
+
     def delete_host(self, idx):
+        if idx == LOCAL_HOST_IDX:
+            if QMessageBox.question(
+                self,
+                "Xác nhận",
+                "Bạn có muốn ẩn 'Máy cá nhân' khỏi danh sách không?\n(Có thể bật lại bất kỳ lúc nào trong Menu -> Hiện máy cá nhân)",
+            ) == QMessageBox.Yes:
+                self.cfg["show_local"] = False
+                if hasattr(self, "show_local_act"):
+                    self.show_local_act.setChecked(False)
+                save_config(self.cfg)
+                self._clear_host_widgets()
+                self.refresh()
+                self.update_cards_visibility()
+            return
         if QMessageBox.question(self, "Xác nhận", f"Bạn có chắc chắn muốn xóa máy '{self.cfg['hosts'][idx]['name']}' không?") == QMessageBox.Yes:
             del self.cfg["hosts"][idx]
             save_config(self.cfg)
-            for c in self.cards.values(): c.setParent(None); c.deleteLater()
-            self.cards = {}
-            for m in self.minimal_items.values(): m.setParent(None); m.deleteLater()
-            self.minimal_items = {}
+            self._clear_host_widgets()
             self.refresh()
             self.update_cards_visibility()
 
@@ -2640,6 +2927,16 @@ class MainWindow(QMainWindow):
         QMessageBox.information(self, "Tailscale Info", f"IP của bạn: {ip}")
 
     def send_control(self, host, action, app_path=None, url=None):
+        if host.get("is_local") and action in ("shutdown", "reboot", "sleep"):
+            action_labels = {"shutdown": "tắt máy", "reboot": "khởi động lại", "sleep": "chuyển sang chế độ ngủ"}
+            if QMessageBox.question(
+                self,
+                "Xác nhận điều khiển máy cá nhân",
+                f"Bạn có chắc chắn muốn {action_labels.get(action, action)} trên máy đang sử dụng không?",
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.No,
+            ) != QMessageBox.Yes:
+                return
         w = ControlWorker(host, self.cfg.get("token", ""), action, app_path, url)
         w.signals.finished.connect(lambda msg: QMessageBox.information(self, "Điều khiển từ xa", msg))
         self.threadpool.start(w)
@@ -2675,16 +2972,13 @@ class MainWindow(QMainWindow):
             
             self.cfg.update(data)
             save_config(self.cfg)
+            if hasattr(self, "hide_offline_act"):
+                self.hide_offline_act.setChecked(bool(self.cfg.get("hide_offline", False)))
+            if hasattr(self, "show_local_act"):
+                self.show_local_act.setChecked(bool(self.cfg.get("show_local", True)))
             
             # Xóa các card cũ và nạp lại
-            for c in list(self.cards.values()):
-                c.setParent(None)
-                c.deleteLater()
-            self.cards = {}
-            for m in list(self.minimal_items.values()):
-                m.setParent(None)
-                m.deleteLater()
-            self.minimal_items = {}
+            self._clear_host_widgets()
             self.refresh()
             self.update_cards_visibility()
             
@@ -2703,17 +2997,32 @@ class MainWindow(QMainWindow):
             save_config(self.cfg)
             self.refresh()
 
-    def refresh(self):
-        for idx, host in enumerate(self.cfg.get("hosts", [])):
-            if idx not in self.cards:
-                c = HostCard(idx, host, self)
-                c.set_floating_mode(self.is_floating)
-                self.cards[idx] = c
-                self.layout.insertWidget(self.layout.count() - 1, c)
-            if idx not in self.minimal_items:
-                m = MinimalHostItem(idx, host, self)
-                self.minimal_items[idx] = m
+    def _ensure_host_widgets(self, idx: int, host: dict, insert_first: bool = False):
+        """Khởi tạo thẻ HostCard và MinimalHostItem nếu chưa có, đảm bảo máy cá nhân đứng đầu."""
+        if idx not in self.cards:
+            c = HostCard(idx, host, self)
+            c.set_floating_mode(self.is_floating)
+            self.cards[idx] = c
+            pos = 0 if insert_first else self.layout.count() - 1
+            self.layout.insertWidget(pos, c)
+        if idx not in self.minimal_items:
+            m = MinimalHostItem(idx, host, self)
+            self.minimal_items[idx] = m
+            if insert_first:
+                # Index 0 là self.min_empty_lbl
+                self.minimal_items_layout.insertWidget(1, m)
+            else:
                 self.minimal_items_layout.addWidget(m)
+
+    def refresh(self):
+        if self.cfg.get("show_local", True):
+            local_host = build_local_host_entry(self.cfg)
+            self._ensure_host_widgets(LOCAL_HOST_IDX, local_host, insert_first=True)
+            w_local = FetchWorker(LOCAL_HOST_IDX, local_host, "", self.fetch_signals)
+            self.threadpool.start(w_local)
+
+        for idx, host in enumerate(self.cfg.get("hosts", [])):
+            self._ensure_host_widgets(idx, host, insert_first=False)
             w = FetchWorker(idx, host, self.cfg.get("token", ""), self.fetch_signals)
             self.threadpool.start(w)
         self.update_cards_visibility()
