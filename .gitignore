@@ -13,6 +13,11 @@ build/
 Thumbs.db
 Desktop.ini
 
+# Native iOS / XcodeGen
+ios_app/LANMonitor.xcodeproj/
+build_out/
+LANMonitor_iOS.ipa
+
 # Scratch
 scratch/
 *.log

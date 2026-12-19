@@ -4,6 +4,32 @@ Tài liệu này ghi lại toàn bộ lịch sử phát triển, các phiên b�
 
 ---
 
+## [v1.3.0 - Native SwiftUI Liquid Glass] - 2026-12-19
+- **Mục tiêu thay đổi**:
+  1. **Thiết kế lại toàn bộ giao diện ứng dụng iOS (`ios_app/`) sang Native SwiftUI Liquid Glass chuẩn Apple iOS 26+**:
+     - Giữ `deploymentTarget.iOS: "18.0"`, biên dịch bằng **Xcode 26+ / iOS 26 SDK** với `SWIFT_VERSION: "5.10"`, kết hợp `#if compiler(>=6.2)` và `if #available(iOS 26.0, *)` trong `Sources/Theme/LiquidGlassStyle.swift`.
+     - **Nguyên tắc 1 (Native `TabView`)**: Sử dụng `TabView(selection:)` + `Tab(title, systemImage:, value:)` với 3 tab (`Giám sát`, `Đồng bộ`, `Cài đặt`) nhận hiệu ứng giọt thấu kính khúc xạ quang học gốc iOS 26; các `ScrollView` cuộn tràn xuống dưới thanh bar.
+     - **Nguyên tắc 2 (Native `NavigationStack` + `.toolbar`)**: Dùng `NavigationStack`, `.navigationBarTitleDisplayMode(.inline)` và `.toolbar` (`.topBarLeading`, `Menu` ở `.topBarTrailing`, `.confirmationAction`) tránh vỡ chữ hay phình viên nang trên màn hình dọc.
+     - **Nguyên tắc 3 (No Nested Glass)**: Tách lớp vật liệu rõ ràng — chỉ áp hiệu ứng Liquid Glass lên lớp điều khiển nổi (`TabView`, `.toolbar`, thanh trạng thái nổi `LiquidGlassGroup`, `.liquidGlassButton`, Toast nổi); thẻ bên trong `ScrollView` dùng nền phẳng bán trong suốt `Color(white: 0.12).opacity(0.92)` viền mỏng.
+     - **Nguyên tắc 4 (100% SF Symbols & 0 Emoji)**: Toàn bộ nút bấm, menu, cảnh báo, hướng dẫn và thông báo dùng SF Symbols chính thức, không dùng emoji.
+  2. **Bộ App Icon iOS 26 đủ 3 biến thể**:
+     - Tạo mới tại `ios_app/Resources/Assets.xcassets/AppIcon.appiconset/` (render 2048x2048 thu gọn LANCZOS 1024x1024): `AppIcon-Light.png` (`RGB`), `AppIcon-Dark.png` (`RGBA` nền trong suốt), `AppIcon-Tinted.png` (`RGBA` đơn sắc luminosity trên nền trong suốt).
+  3. **Bảo toàn 100% tính năng & di trú dữ liệu từ bản cũ (`v1.2.7`)**:
+     - Giữ nguyên cấu trúc giám sát song song (timeout 6s, Keep-Alive, khóa re-entrance, giải mã cả chỉ số GPU dạng Python `util`/`temp_c`/`mem_used_mb` lẫn `load`/`temperature`), bộ lọc ẩn máy Offline, điều khiển từ xa (RDP `rdp://`, mở app/link, restart/sleep/shutdown có xác nhận), đồng bộ Gist/URL & JSON trực tiếp, dọn máy mẫu cũ, và tự động di trú dữ liệu `flutter.*` trong `UserDefaults.standard`.
+     - Cập nhật `.github/workflows/build_ios.yml` chạy `macos-15` + chọn `/Applications/Xcode_26*.app` + `xcodegen` -> xuất file `LANMonitor_iOS.ipa` (Build `25`).
+- **Lệnh hoàn tác mẫu (Rollback)**:
+  ```bash
+  git revert HEAD --no-edit
+  ```
+- **Chi tiết kỹ thuật các file đã chỉnh sửa**:
+  - `ios_app/project.yml`, `ios_app/Resources/Info.plist`, `ios_app/Resources/dashboard_config.json`, `ios_app/Resources/Assets.xcassets/AppIcon.appiconset/*`
+  - `ios_app/Sources/Theme/{LiquidGlassStyle.swift, AppSurfaceStyle.swift}`
+  - `ios_app/Sources/Models/{HostModel.swift, MetricsModel.swift}`, `ios_app/Sources/Services/LanMonitorAPI.swift`, `ios_app/Sources/Store/MonitorStore.swift`
+  - `ios_app/Sources/Views/**`, `ios_app/Sources/App/{ContentView.swift, LANMonitorApp.swift}`
+  - `.github/workflows/build_ios.yml`
+
+---
+
 ## [Windows Dashboard Local CPU Fix] - 2026-12-03
 - **Mục tiêu thay đổi**:
   1. **Sửa lỗi CPU "Máy cá nhân" hiển thị `0%` trong bản đóng gói `LANMonitorDashboard.exe`**:
