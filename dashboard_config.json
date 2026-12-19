@@ -3,12 +3,29 @@
   "theme": "dark",
   "hosts": [
     {
-      "name": "Máy tính (Tailscale)",
-      "ip": "100.66.18.111"
+      "name": "Máy cơ quan",
+      "ip": "192.168.1.4",
+      "port": 8765
+    },
+    {
+      "name": "SV-Silkroad 130",
+      "ip": "192.168.1.40",
+      "port": 8765
+    },
+    {
+      "name": "Tailscale-Máy cơ quan",
+      "ip": "100.66.18.111",
+      "port": 8765
+    },
+    {
+      "name": "Tailscale-Silkroad130",
+      "ip": "100.72.169.107",
+      "port": 8765
     },
     {
       "name": "TX3 Mini (Armbian)",
-      "ip": "100.107.51.80"
+      "ip": "100.107.51.80",
+      "port": 8765
     }
   ],
   "apps": {
@@ -23,7 +40,7 @@
     "YouTube": "https://youtube.com"
   },
   "notify_offline": true,
-  "hide_offline": false,
+  "hide_offline": true,
   "minimal_style": "digital_pill",
   "minimal_layout": "vertical"
 }

@@ -4,6 +4,21 @@ Tài liệu này ghi lại toàn bộ lịch sử phát triển, các phiên b�
 
 ---
 
+## [Config Sync Update - 5 Hosts + Hide Offline] - 2026-12-19
+- **Mục tiêu thay đổi**:
+  1. **Đồng bộ danh sách máy tính đầy đủ giữa Windows và iOS (`v1.3.0`)**:
+     - Gộp 4 máy từ cấu hình Windows mới nhất (`Máy cơ quan 192.168.1.4`, `SV-Silkroad 130 192.168.1.40`, `Tailscale-Máy cơ quan 100.66.18.111`, `Tailscale-Silkroad130 100.72.169.107`) cùng `TX3 Mini (Armbian) 100.107.51.80` (tổng 5 máy, cổng `8765`), bật mặc định `hide_offline: true`.
+     - Đồng bộ thống nhất lên **GitHub Gist** (`f540d4882c4c87e2dc799975faa57a03`), **GitHub Repo** (`dashboard_config.json`, `ios_app/Resources/dashboard_config.json`) và các bản cục bộ Windows (`VSCODE-DELL/LANMonitor/dist/dashboard_config.json`, `VSCODE/LANMonitor/dist/dashboard_config.json`).
+- **Lệnh hoàn tác mẫu (Rollback)**:
+  ```bash
+  git revert HEAD --no-edit
+  ```
+- **Chi tiết kỹ thuật các file đã chỉnh sửa**:
+  - `dashboard_config.json`
+  - `ios_app/Resources/dashboard_config.json`
+
+---
+
 ## [v1.3.0 - Native SwiftUI Liquid Glass] - 2026-12-19
 - **Mục tiêu thay đổi**:
   1. **Thiết kế lại toàn bộ giao diện ứng dụng iOS (`ios_app/`) sang Native SwiftUI Liquid Glass chuẩn Apple iOS 26+**:
