@@ -18,9 +18,10 @@ targets:
     deploymentTarget: "18.0"
     sources:
       - path: Sources
-    resources:
       - path: Resources/Assets.xcassets
+        buildPhase: resources
       - path: Resources/dashboard_config.json
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.lanmonitor.lanMonitor

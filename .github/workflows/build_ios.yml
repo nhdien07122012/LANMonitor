@@ -76,6 +76,7 @@ jobs:
         run: |
           APP_PATH="build_out/DerivedData/Build/Products/Release-iphoneos/LANMonitor.app"
           test -d "$APP_PATH"
+          ls -la "$APP_PATH"
           test -f "$APP_PATH/Assets.car"
           test -f "$APP_PATH/dashboard_config.json"
           plutil -p "$APP_PATH/Info.plist"
