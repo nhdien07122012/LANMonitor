@@ -35,30 +35,50 @@ struct HostCardView: View {
     }
 
     private var headerRow: some View {
-        HStack(spacing: 10) {
-            Circle()
-                .fill(state.isOnline ? AppPalette.emeraldAccent : AppPalette.redAccent)
-                .frame(width: 9, height: 9)
-                .shadow(
-                    color: (state.isOnline ? AppPalette.emeraldAccent : AppPalette.redAccent).opacity(0.65),
-                    radius: 4
-                )
+        HStack(alignment: .top, spacing: 10) {
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 8) {
+                    Circle()
+                        .fill(state.isOnline ? AppPalette.emeraldAccent : AppPalette.redAccent)
+                        .frame(width: 9, height: 9)
+                        .shadow(
+                            color: (state.isOnline ? AppPalette.emeraldAccent : AppPalette.redAccent).opacity(0.65),
+                            radius: 4
+                        )
 
-            Text(host.name)
-                .font(.headline.weight(.semibold))
-                .foregroundStyle(.white)
-                .lineLimit(1)
+                    Text(host.name)
+                        .font(.headline.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                }
 
-            Text(host.cleanIp)
-                .font(.caption2.monospaced())
-                .foregroundStyle(Color.white.opacity(0.75))
-                .lineLimit(1)
-                .fixedSize()
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .flatInnerChipSurface(cornerRadius: 7)
+                HStack(spacing: 8) {
+                    Text(host.cleanIp)
+                        .font(.caption2.monospaced())
+                        .foregroundStyle(Color.white.opacity(0.78))
+                        .lineLimit(1)
+                        .fixedSize()
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2.5)
+                        .flatInnerChipSurface(cornerRadius: 6)
 
-            Spacer(minLength: 4)
+                    if state.isOnline, let metrics = state.metrics {
+                        HStack(spacing: 3) {
+                            Image(systemName: "clock")
+                                .font(.system(size: 10))
+                                .foregroundStyle(Color.white.opacity(0.55))
+                            Text(metrics.formattedUptime)
+                                .font(.caption2.weight(.medium).monospacedDigit())
+                                .foregroundStyle(Color.white.opacity(0.72))
+                                .lineLimit(1)
+                                .fixedSize()
+                        }
+                    }
+                }
+            }
+
+            Spacer(minLength: 6)
 
             Button {
                 onQuickControl()
@@ -76,7 +96,7 @@ struct HostCardView: View {
 
     @ViewBuilder
     private func onlineMetricsContent(_ metrics: MetricsModel) -> some View {
-        HStack(alignment: .center, spacing: 14) {
+        HStack(alignment: .center, spacing: 12) {
             HStack(spacing: 10) {
                 RingGaugeView(
                     title: "CPU",
@@ -97,7 +117,7 @@ struct HostCardView: View {
                 )
             }
 
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 9) {
                 VStack(alignment: .leading, spacing: 5) {
                     HStack {
                         Label("Ổ đĩa", systemImage: "internaldrive")
@@ -122,38 +142,32 @@ struct HostCardView: View {
                     .frame(height: 5)
                 }
 
-                HStack(spacing: 10) {
-                    HStack(spacing: 3) {
+                HStack(spacing: 8) {
+                    HStack(spacing: 4) {
                         Image(systemName: "arrow.down")
                             .font(.system(size: 10, weight: .bold))
                             .foregroundStyle(AppPalette.skyAccent)
                         Text(MetricsModel.formatSpeed(metrics.downloadBps))
-                            .font(.caption2.monospacedDigit())
-                            .foregroundStyle(Color.white.opacity(0.84))
+                            .font(.caption2.weight(.medium).monospacedDigit())
+                            .foregroundStyle(Color.white.opacity(0.88))
                             .lineLimit(1)
+                            .allowsTightening(true)
+                            .minimumScaleFactor(0.75)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
 
-                    HStack(spacing: 3) {
+                    HStack(spacing: 4) {
                         Image(systemName: "arrow.up")
                             .font(.system(size: 10, weight: .bold))
                             .foregroundStyle(AppPalette.emeraldAccent)
                         Text(MetricsModel.formatSpeed(metrics.uploadBps))
-                            .font(.caption2.monospacedDigit())
-                            .foregroundStyle(Color.white.opacity(0.84))
+                            .font(.caption2.weight(.medium).monospacedDigit())
+                            .foregroundStyle(Color.white.opacity(0.88))
                             .lineLimit(1)
+                            .allowsTightening(true)
+                            .minimumScaleFactor(0.75)
                     }
-
-                    Spacer(minLength: 4)
-
-                    HStack(spacing: 3) {
-                        Image(systemName: "clock")
-                            .font(.system(size: 10))
-                            .foregroundStyle(Color.white.opacity(0.5))
-                        Text(metrics.formattedUptime)
-                            .font(.caption2.monospacedDigit())
-                            .foregroundStyle(Color.white.opacity(0.62))
-                            .lineLimit(1)
-                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }
@@ -164,17 +178,22 @@ struct HostCardView: View {
                     .font(.caption2.weight(.medium))
                     .foregroundStyle(Color.white.opacity(0.72))
                     .lineLimit(1)
+                    .minimumScaleFactor(0.85)
 
                 Spacer()
 
                 Text("\(Int(firstGpu.load.rounded()))%")
                     .font(.caption2.weight(.bold).monospacedDigit())
                     .foregroundStyle(AppPalette.purpleAccent)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
 
                 if firstGpu.temperature > 0 {
                     Text("\(Int(firstGpu.temperature.rounded()))°C")
                         .font(.caption2.monospacedDigit())
                         .foregroundStyle(firstGpu.temperature >= 80 ? AppPalette.amberAccent : Color.white.opacity(0.72))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                 }
             }
             .padding(.horizontal, 10)

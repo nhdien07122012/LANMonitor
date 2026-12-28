@@ -164,17 +164,20 @@ struct ConfigSyncView: View {
                             if store.isSyncing {
                                 ProgressView()
                                     .controlSize(.small)
+                                    .tint(.white)
                             } else {
                                 Image(systemName: "arrow.triangle.2.circlepath")
                             }
                             Text(store.isSyncing ? "Đang đồng bộ..." : "Tải & Đồng bộ ngay")
                                 .font(.subheadline.weight(.semibold))
                                 .lineLimit(1)
+                                .minimumScaleFactor(0.85)
                         }
+                        .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 4)
                     }
-                    .liquidGlassButton(prominent: true, tint: AppPalette.skyAccent)
+                    .liquidGlassButton(prominent: true, tint: AppPalette.prominentBlue)
                     .disabled(store.isSyncing)
 
                     Button {
@@ -263,10 +266,11 @@ struct ConfigSyncView: View {
                     } label: {
                         Label("Áp dụng JSON", systemImage: "checkmark")
                             .font(.caption.weight(.semibold))
+                            .foregroundStyle(.white)
                             .lineLimit(1)
                             .fixedSize()
                     }
-                    .liquidGlassButton(prominent: true, tint: AppPalette.emeraldAccent)
+                    .liquidGlassButton(prominent: true, tint: AppPalette.prominentEmerald)
                     .disabled(jsonInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
@@ -289,11 +293,14 @@ struct ConfigSyncView: View {
                         HStack {
                             Label("Tải cấu hình mặc định trong app", systemImage: "arrow.uturn.backward.circle")
                                 .font(.subheadline.weight(.medium))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
                             Spacer()
                             Image(systemName: "chevron.right")
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(Color.white.opacity(0.5))
                         }
+                        .foregroundStyle(.white)
                         .padding(.vertical, 4)
                     }
                     .liquidGlassButton(prominent: false)
@@ -305,11 +312,14 @@ struct ConfigSyncView: View {
                         HStack {
                             Label("Xem & Sao chép JSON cấu hình hiện tại", systemImage: "square.and.arrow.up")
                                 .font(.subheadline.weight(.medium))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
                             Spacer()
                             Image(systemName: "chevron.right")
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(Color.white.opacity(0.5))
                         }
+                        .foregroundStyle(.white)
                         .padding(.vertical, 4)
                     }
                     .liquidGlassButton(prominent: false, tint: AppPalette.indigoAccent)

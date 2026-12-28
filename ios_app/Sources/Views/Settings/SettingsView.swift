@@ -103,10 +103,11 @@ struct SettingsView: View {
             } label: {
                 Label("Lưu mã Token", systemImage: "checkmark.shield")
                     .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 4)
             }
-            .liquidGlassButton(prominent: true, tint: AppPalette.skyAccent)
+            .liquidGlassButton(prominent: true, tint: AppPalette.prominentBlue)
         }
         .padding(16)
         .flatScrollCardSurface(cornerRadius: 18)
@@ -147,12 +148,13 @@ struct SettingsView: View {
                             } label: {
                                 Text("\(sec)s")
                                     .font(.subheadline.weight(.semibold).monospacedDigit())
+                                    .foregroundStyle(.white)
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 4)
                             }
                             .liquidGlassButton(
                                 prominent: selected,
-                                tint: selected ? AppPalette.skyAccent : nil
+                                tint: selected ? AppPalette.prominentBlue : nil
                             )
                         }
                     }
@@ -272,7 +274,7 @@ struct SettingsView: View {
                     .foregroundStyle(Color.white.opacity(0.56))
             }
             Spacer()
-            Text("v1.3.0 (Build 25)")
+            Text("v1.3.1 (Build 26)")
                 .font(.caption.weight(.semibold).monospacedDigit())
                 .foregroundStyle(AppPalette.skyAccent)
                 .padding(.horizontal, 10)

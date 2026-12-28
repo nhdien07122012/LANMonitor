@@ -10,6 +10,8 @@ enum AppPalette {
     static let redAccent = Color(red: 0.94, green: 0.27, blue: 0.27)
     static let purpleAccent = Color(red: 0.66, green: 0.33, blue: 0.97)
     static let indigoAccent = Color(red: 0.39, green: 0.40, blue: 0.95)
+    static let prominentBlue = Color(red: 0.04, green: 0.48, blue: 0.86)
+    static let prominentEmerald = Color(red: 0.04, green: 0.56, blue: 0.40)
 }
 
 struct AppBackdropView: View {

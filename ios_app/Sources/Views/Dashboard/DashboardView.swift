@@ -78,9 +78,10 @@ struct DashboardView: View {
                 Button {
                     Task { await store.refreshAll(showToastOnFinish: true) }
                 } label: {
-                    if store.isRefreshing {
+                    if store.isManualRefreshing {
                         ProgressView()
                             .controlSize(.small)
+                            .tint(.white)
                     } else {
                         Image(systemName: "arrow.clockwise")
                     }
@@ -90,7 +91,13 @@ struct DashboardView: View {
                 Button {
                     Task { _ = await store.syncConfigFromUrl(nil, silent: false) }
                 } label: {
-                    Image(systemName: "arrow.triangle.2.circlepath")
+                    if store.isSyncing {
+                        ProgressView()
+                            .controlSize(.small)
+                            .tint(.white)
+                    } else {
+                        Image(systemName: "arrow.triangle.2.circlepath")
+                    }
                 }
                 .disabled(store.isSyncing)
                 .accessibilityLabel("Đồng bộ cấu hình")
@@ -178,6 +185,7 @@ struct DashboardView: View {
                             .font(.caption.weight(.semibold).monospacedDigit())
                             .foregroundStyle(.white)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.85)
                             .fixedSize()
                     }
 
@@ -193,6 +201,7 @@ struct DashboardView: View {
                             .font(.caption.weight(.semibold).monospacedDigit())
                             .foregroundStyle(.white.opacity(0.85))
                             .lineLimit(1)
+                            .minimumScaleFactor(0.85)
                             .fixedSize()
                     }
                 }
@@ -215,11 +224,11 @@ struct DashboardView: View {
                     }
                     .padding(.horizontal, 12)
                     .padding(.vertical, 7)
-                    .foregroundStyle(store.hideOffline ? AppPalette.skyAccent : .white)
+                    .foregroundStyle(.white)
                 }
                 .buttonStyle(.plain)
                 .liquidGlassCapsule(
-                    tint: store.hideOffline ? AppPalette.skyAccent : nil,
+                    tint: store.hideOffline ? AppPalette.prominentBlue : nil,
                     interactive: true
                 )
             }
@@ -250,10 +259,11 @@ struct DashboardView: View {
                     } label: {
                         Label("Thêm máy", systemImage: "plus")
                             .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white)
                             .lineLimit(1)
                             .fixedSize()
                     }
-                    .liquidGlassButton(prominent: true, tint: AppPalette.skyAccent)
+                    .liquidGlassButton(prominent: true, tint: AppPalette.prominentBlue)
 
                     Button {
                         onOpenSyncTab()
@@ -296,10 +306,11 @@ struct DashboardView: View {
             } label: {
                 Label("Hiển thị lại tất cả", systemImage: "eye")
                     .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white)
                     .lineLimit(1)
                     .fixedSize()
             }
-            .liquidGlassButton(prominent: true, tint: AppPalette.skyAccent)
+            .liquidGlassButton(prominent: true, tint: AppPalette.prominentBlue)
             .padding(.top, 4)
         }
         .frame(maxWidth: .infinity)
@@ -319,6 +330,7 @@ struct DashboardView: View {
                 Text("Đã ẩn \(store.hiddenOfflineCount) máy offline • Nhấn để hiện lại")
                     .font(.caption.weight(.medium))
                     .lineLimit(1)
+                    .minimumScaleFactor(0.85)
             }
             .foregroundStyle(Color.white.opacity(0.72))
             .padding(.horizontal, 14)

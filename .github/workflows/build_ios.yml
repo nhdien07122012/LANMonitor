@@ -100,15 +100,14 @@ jobs:
         uses: softprops/action-gh-release@v2
         if: success()
         with:
-          tag_name: v1.3.0
-          name: "LAN Monitor iOS v1.3.0 (Liquid Glass)"
+          tag_name: v1.3.1
+          name: "LAN Monitor iOS v1.3.1 (Liquid Glass UI Fix)"
           body: |
-            ## LAN Monitor iOS v1.3.0 (Build 25) - Native SwiftUI Liquid Glass
-            - Thiet ke lai toan bo giao dien sang **Native SwiftUI** bien dich voi **Xcode 26 / iOS 26 SDK** (tuong thich tu iOS 18.0 tro len).
-            - Thanh Menu Bar day dung **Native `TabView` + `Tab(...)`** voi hieu ung giot thau kinh khuc xa quang hoc goc Apple iOS 26.
-            - Thanh dieu huong tren dung **Native `NavigationStack` + `.toolbar`** sac net, phan tang vat lieu chuan Apple (khong long kinh, 100% SF Symbols, 0 emoji).
-            - Bo sung du 3 bien the **App Icon iOS 26** (Light RGB, Dark RGBA, Tinted RGBA).
-            - Giu nguyen 100% tinh nang cu va tu dong di tru du lieu tu ban v1.2.7 sang.
+            ## LAN Monitor iOS v1.3.1 (Build 26) - Liquid Glass UI Fix
+            - Sua loi nut loc **"Dang an / Tat ca"** o goc tren ben phai bi an chu/icon (doi mau chu/icon trang ro net tren nen `prominentBlue` khi bat `hide_offline`).
+            - Thiet ke lai the may `HostCardView` thanh 2 dong thoang hon: hien day du **ten may**, **IP**, **Uptime**, **Download** va **Upload** khong con bi cat `...`.
+            - Tach trang thai `isManualRefreshing` khoi polling nen: nut Refresh goc tren ben trai khong con bi ket spinner mo nua.
+            - Toi uu kich thuoc 3 vong CPU/RAM/O dia, bo nut nguon doc va tang do tuong phan tat ca nut Liquid Glass noi bat (prominent) tren `HostDetailView`, `QuickControlSheet`, `ConfigSyncView`, `SettingsView` va Toast.
             - Tai truc tiep file `LANMonitor_iOS.ipa` ben duoi de cai qua AltStore / SideStore / Sideloadly / TrollStore.
           files: LANMonitor_iOS.ipa
         env:

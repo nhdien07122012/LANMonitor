@@ -179,7 +179,7 @@ struct HostDetailView: View {
     }
 
     private func ringsSummaryCard(_ metrics: MetricsModel) -> some View {
-        HStack(spacing: 16) {
+        HStack(spacing: 10) {
             Spacer(minLength: 0)
 
             RingGaugeView(
@@ -187,8 +187,8 @@ struct HostDetailView: View {
                 value: metrics.cpuPercent,
                 subtitle: "\(metrics.cpuCount) luồng",
                 baseColor: AppPalette.skyAccent,
-                size: 86,
-                lineWidth: 8
+                size: 76,
+                lineWidth: 7
             )
 
             Spacer(minLength: 0)
@@ -198,8 +198,8 @@ struct HostDetailView: View {
                 value: metrics.ramPercent,
                 subtitle: String(format: "%.1f / %.1f GB", metrics.ramUsedGb, metrics.ramTotalGb),
                 baseColor: AppPalette.emeraldAccent,
-                size: 86,
-                lineWidth: 8
+                size: 76,
+                lineWidth: 7
             )
 
             Spacer(minLength: 0)
@@ -209,8 +209,8 @@ struct HostDetailView: View {
                 value: metrics.diskPercent,
                 subtitle: String(format: "Còn %.1f GB", metrics.diskFreeGb),
                 baseColor: AppPalette.indigoAccent,
-                size: 86,
-                lineWidth: 8
+                size: 76,
+                lineWidth: 7
             )
 
             Spacer(minLength: 0)
@@ -234,6 +234,8 @@ struct HostDetailView: View {
                     Text(MetricsModel.formatSpeed(metrics.downloadBps))
                         .font(.title3.weight(.bold).monospacedDigit())
                         .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(12)
@@ -246,6 +248,8 @@ struct HostDetailView: View {
                     Text(MetricsModel.formatSpeed(metrics.uploadBps))
                         .font(.title3.weight(.bold).monospacedDigit())
                         .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(12)
@@ -341,16 +345,22 @@ struct HostDetailView: View {
                         } label: {
                             Label("Remote Desktop", systemImage: "rectangle.on.rectangle.angled")
                                 .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.white)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 6)
                         }
-                        .liquidGlassButton(prominent: true, tint: AppPalette.skyAccent)
+                        .liquidGlassButton(prominent: true, tint: AppPalette.prominentBlue)
 
                         Button {
                             showQuickControl = true
                         } label: {
                             Label("Ứng dụng & Web", systemImage: "square.grid.2x2")
                                 .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.white)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 6)
                         }
@@ -361,30 +371,51 @@ struct HostDetailView: View {
                         Button {
                             pendingAction = .restart
                         } label: {
-                            Label("Khởi động lại", systemImage: "arrow.triangle.2.circlepath")
-                                .font(.caption.weight(.semibold))
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 4)
+                            VStack(spacing: 4) {
+                                Image(systemName: "arrow.triangle.2.circlepath")
+                                    .font(.subheadline.weight(.semibold))
+                                Text("Khởi động lại")
+                                    .font(.caption2.weight(.semibold))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
+                            }
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
                         }
                         .liquidGlassButton(prominent: false, tint: AppPalette.amberAccent)
 
                         Button {
                             pendingAction = .sleep
                         } label: {
-                            Label("Ngủ", systemImage: "moon.zzz.fill")
-                                .font(.caption.weight(.semibold))
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 4)
+                            VStack(spacing: 4) {
+                                Image(systemName: "moon.zzz.fill")
+                                    .font(.subheadline.weight(.semibold))
+                                Text("Ngủ")
+                                    .font(.caption2.weight(.semibold))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
+                            }
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
                         }
                         .liquidGlassButton(prominent: false, tint: AppPalette.purpleAccent)
 
                         Button {
                             pendingAction = .shutdown
                         } label: {
-                            Label("Tắt máy", systemImage: "power")
-                                .font(.caption.weight(.semibold))
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 4)
+                            VStack(spacing: 4) {
+                                Image(systemName: "power")
+                                    .font(.subheadline.weight(.semibold))
+                                Text("Tắt máy")
+                                    .font(.caption2.weight(.semibold))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
+                            }
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
                         }
                         .liquidGlassButton(prominent: false, tint: AppPalette.redAccent)
                     }

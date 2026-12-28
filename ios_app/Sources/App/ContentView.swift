@@ -86,7 +86,7 @@ struct ContentView: View {
         HStack(spacing: 8) {
             Image(systemName: toast.symbolName)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(tintColor)
+                .foregroundStyle(.white)
 
             Text(toast.message)
                 .font(.caption.weight(.semibold))
@@ -95,7 +95,7 @@ struct ContentView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .liquidGlassCapsule(tint: tintColor.opacity(0.45))
+        .liquidGlassCapsule(tint: tintColor.opacity(0.35))
         .shadow(color: .black.opacity(0.35), radius: 12, y: 6)
     }
 }

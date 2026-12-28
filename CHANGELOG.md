@@ -4,6 +4,34 @@ Tài liệu này ghi lại toàn bộ lịch sử phát triển, các phiên b�
 
 ---
 
+## [v1.3.1 - iOS Liquid Glass UI Fix] - 2026-12-28
+- **Mục tiêu thay đổi**:
+  1. **Sửa lỗi nút lọc "Đang ẩn / Tất cả" bị mất chữ & biểu tượng trên iOS 26 Liquid Glass**:
+     - Nguyên nhân: Chữ/icon dùng `AppPalette.skyAccent` đặt lên `.liquidGlassCapsule(tint: AppPalette.skyAccent)` khiến trùng màu nền xanh sáng.
+     - Giải pháp: Bổ sung `AppPalette.prominentBlue` và `AppPalette.prominentEmerald` trong `AppSurfaceStyle.swift`, giữ chữ/icon màu trắng tương phản cao trên toàn bộ nút prominent và Toast (`ContentView.swift`).
+  2. **Khắc phục cắt chữ (`...`) trong thẻ máy tính (`HostCardView.swift`) và các màn hình phụ**:
+     - Chuyển `headerRow` sang bố cục 2 dòng (dòng 1: chấm trạng thái + tên máy trọn bề ngang; dòng 2: chip IP + Uptime) và chỉ hiển thị 2 cột Download / Upload cạnh vòng CPU & RAM.
+     - Thu nhỏ nhẹ 3 vòng CPU/RAM/Ổ đĩa (`76pt`) trong `HostDetailView.swift` và đổi 3 nút nguồn sang bố cục `VStack` gọn rõ, tránh bó chữ trên màn hình hẹp.
+     - Bổ sung `.minimumScaleFactor` và màu chữ trắng rõ nét cho các nút trong `QuickControlSheet.swift`, `ConfigSyncView.swift` và `SettingsView.swift`.
+  3. **Sửa lỗi nút làm mới góc trên trái kẹt biểu tượng xoay mờ (`MonitorStore.swift`, `DashboardView.swift`)**:
+     - Tách riêng `isManualRefreshing` khỏi chu kỳ auto-polling nền `isRefreshing`, chỉ xoay spinner màu trắng khi người dùng chủ động làm mới hoặc đồng bộ (`isSyncing`).
+  4. **Nâng phiên bản iOS lên `v1.3.1` (Build `26`)**:
+     - Cập nhật `ios_app/project.yml`, `SettingsView.swift` và `.github/workflows/build_ios.yml`.
+- **Lệnh hoàn tác mẫu (Rollback)**:
+  ```bash
+  git revert HEAD --no-edit
+  ```
+- **Chi tiết kỹ thuật các file đã chỉnh sửa**:
+  - `ios_app/Sources/Theme/AppSurfaceStyle.swift`
+  - `ios_app/Sources/Store/MonitorStore.swift`
+  - `ios_app/Sources/App/ContentView.swift`
+  - `ios_app/Sources/Views/Dashboard/{DashboardView.swift, HostCardView.swift, HostDetailView.swift, QuickControlSheet.swift}`
+  - `ios_app/Sources/Views/Sync/ConfigSyncView.swift`
+  - `ios_app/Sources/Views/Settings/SettingsView.swift`
+  - `ios_app/project.yml`, `.github/workflows/build_ios.yml`
+
+---
+
 ## [Config Sync Update - 5 Hosts + Hide Offline] - 2026-12-19
 - **Mục tiêu thay đổi**:
   1. **Đồng bộ danh sách máy tính đầy đủ giữa Windows và iOS (`v1.3.0`)**:

@@ -199,14 +199,17 @@ struct QuickControlSheet: View {
                     Image(systemName: "rectangle.on.rectangle.angled")
                     Text("Kết nối Remote Desktop (RDP)")
                         .fontWeight(.semibold)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                     Spacer()
                     Image(systemName: "arrow.up.right")
                         .font(.caption.weight(.bold))
                 }
+                .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 6)
             }
-            .liquidGlassButton(prominent: true, tint: AppPalette.skyAccent)
+            .liquidGlassButton(prominent: true, tint: AppPalette.prominentBlue)
 
             HStack(spacing: 10) {
                 powerChipButton(title: "Khởi động lại", systemImage: "arrow.triangle.2.circlepath", color: AppPalette.amberAccent) {

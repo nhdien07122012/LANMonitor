@@ -52,6 +52,7 @@ final class MonitorStore: ObservableObject {
 
     @Published var isSyncing: Bool = false
     @Published var isRefreshing: Bool = false
+    @Published var isManualRefreshing: Bool = false
     @Published var lastSyncStatus: String = ""
     @Published var toastBanner: ToastBanner? = nil
 
@@ -162,12 +163,21 @@ final class MonitorStore: ObservableObject {
     }
 
     func refreshAll(showToastOnFinish: Bool = false) async {
-        guard !isPolling else { return }
+        guard !isPolling else {
+            if showToastOnFinish {
+                showToast("Đang cập nhật thông số...", kind: .info, symbolName: "arrow.clockwise")
+            }
+            return
+        }
         isPolling = true
         isRefreshing = true
+        if showToastOnFinish {
+            isManualRefreshing = true
+        }
         defer {
             isPolling = false
             isRefreshing = false
+            isManualRefreshing = false
         }
 
         let snapshot = hosts
